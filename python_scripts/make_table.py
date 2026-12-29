@@ -27,7 +27,7 @@ from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from results_io import (  # noqa: E402
-    ARCHITECTURES, PAPI_EVENTS, PASSES, display_name, load_records, machine_threads, result_kind,
+    ARCHITECTURES, PAPI_EVENTS, PASSES, latex_name, load_records, machine_threads, result_kind,
 )
 
 DEFAULT_ALGORITHMS = {
@@ -135,7 +135,7 @@ def build_table(results_dir: Path, labels: List[str], algorithms: List[str], n: 
         arch_cell = (rf"\multirow{{{len(algorithms)}}}{{*}}{{\begin{{tabular}}[c]{{@{{}}l@{{}}}}{name}\\"
                      rf"{threads} cores\end{{tabular}}}}" if threads else rf"\multirow{{{len(algorithms)}}}{{*}}{{{name}}}")
         for i, algorithm in enumerate(algorithms):
-            cells = [arch_cell if i == 0 else "", display_name(algorithm)]
+            cells = [arch_cell if i == 0 else "", latex_name(algorithm)]
             for key, _ in columns:
                 if (arch, algorithm, key) not in values:
                     cells.append("--")

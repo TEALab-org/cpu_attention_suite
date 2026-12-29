@@ -43,11 +43,16 @@ from results_io import (  # noqa: E402
 
 # Each algorithm keeps a fixed colour/marker (by its slot in results_io.ALGORITHMS) in every
 # panel and figure, regardless of which algorithms have data; a backward solver
-# (fa2_lockfree_bwd, summary_bwd, ...) shares its forward counterpart's slot.
+# (fa2_lockfree_bwd, summary_bwd, ...) shares its forward counterpart's slot. owned_bwd is the
+# backward pass of query's algorithm (ParAttentionShared), so it is drawn in query's style.
 # Validated categorical palette, slots 1-8 in order (blue, orange, aqua, yellow, magenta, green,
 # violet, red). Markers are a secondary encoding: several crossing lines need more than hue alone.
 COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 MARKERS = ["o", "s", "^", "D", "v", "P", "X", "<"]
+
+# Algorithms drawn with another slot's colour/marker. COLORS and MARKERS keep every entry and their
+# order: the sparsity plots index them by position.
+STYLE_OF = {"owned": "query"}
 
 ROWS = [
     # (kind, metric key, y label)
@@ -161,13 +166,15 @@ def plot(results_dir: Path, labels: List[str], include_partial: bool, usetex: bo
             axes[r][c] = fig.add_subplot(gs[r, c], sharex=share_x, sharey=share_y)
 
     handles = {}
+    slots = {base: slot for slot, (base, _) in enumerate(ALGORITHMS)}
     for r, (kind, metric, ylabel) in enumerate(ROWS):
         row_has_data = False
         for c, label in enumerate(labels):
             ax = axes[r][c]
             style_axis(ax)
             plotted = False
-            for slot, (base, _) in enumerate(ALGORITHMS):
+            for base, _ in ALGORITHMS:
+                slot = slots[STYLE_OF.get(base, base)]
                 algorithm = algorithm_key(base, pass_name)
                 if algorithms is not None and algorithm not in algorithms:
                     continue  # Skipped series keep their slot, so colours stay fixed

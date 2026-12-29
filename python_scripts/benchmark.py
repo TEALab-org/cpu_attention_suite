@@ -211,7 +211,7 @@ def tuning_grid(algorithm: str, threads: int) -> List[Dict[str, int]]:
 
 
 def summary_levels(algorithm: str, p: int) -> int:
-    """Number of ParallelSummary levels (each doubles the auxiliary summary memory)."""
+    """Number of private-buffer (summary) levels (each doubles the auxiliary summary memory)."""
     levels = 0
     if algorithm in ("summary", "summary_bwd"):
         while p > 1:

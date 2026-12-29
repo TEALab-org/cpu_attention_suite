@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generate a small LaTeX table of the parameters chosen by benchmark.py's tuning phase.
 
-Rows are grouped by architecture, one row per algorithm, with the tuned base case b, grain g
-and processor budget p read from <label>/tune/best.json (or tune_backward/best.json with
---pass backward). --times adds each winner's median runtime at the tuning size. The script also prints each algorithm's best and worst tuning configuration to
+Rows are grouped by architecture, one row per algorithm, with the tuned leaf side length b and
+grain size g read from <label>/tune/best.json (or tune_backward/best.json with --pass backward),
+and the paper's root task budget r and initial counter value q_init, both derived from the
+solver's -p (see table_params). --times adds each winner's median runtime at the tuning size. The script also prints each algorithm's best and worst tuning configuration to
 stdout, showing how much the choice mattered.
 
 The table uses table (pass --wide for table*), with the caption below the tabular. --fragment
@@ -27,9 +28,30 @@ from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_table import DEFAULT_ALGORITHMS, format_number  # noqa: E402
-from results_io import ARCHITECTURES, PASSES, display_name, machine_threads, result_kind  # noqa: E402
+from results_io import ARCHITECTURES, PASSES, latex_name, machine_threads, result_kind  # noqa: E402
 
+# Solver parameters as tuned (benchmark.py's keys), for the console summary
 PARAM_ORDER = ["b", "g", "p"]
+
+# Table columns, in the paper's notation: (key in table_params, header)
+COLUMNS = [("b", "$b$"), ("g", "$g$"), ("r", "$r$"), ("q_init", r"$q_{\rm init}$")]
+
+
+def table_params(params: dict) -> dict:
+    """Tuned solver parameters in the paper's notation.
+
+    The solver's p is the starting value of its counter, q_init. The root task budget r = 4^k is
+    the number of blocks after the k private-buffer levels: the counter is divided by 4 per level
+    for as long as 4 divides it, so r is the largest power of 4 dividing p. That is p itself for
+    summary (whose p must be a power of 4) and e.g. 16 for hybrid with p = 48.
+    """
+    out = {k: v for k, v in params.items() if k != "p"}
+    if "p" in params:
+        r, q = 1, params["p"]
+        while q > 0 and q % 4 == 0:
+            r, q = 4 * r, q // 4
+        out["r"], out["q_init"] = r, params["p"]
+    return out
 
 
 def load_tuning(results_dir: Path, label: str, pass_name: str) -> Tuple[Dict[str, dict], List[dict]]:
@@ -72,9 +94,9 @@ def build_table(results_dir: Path, labels: List[str], algorithms: List[str], pas
         r"  \centering",
         r"  \small",
         r"  \setlength{\tabcolsep}{4pt}",  # Narrow gaps (and no outer padding) so it fits one column
-        r"  \begin{tabular}{@{}ll" + "r" * (len(PARAM_ORDER) + (1 if times else 0)) + "@{}}",
+        r"  \begin{tabular}{@{}ll" + "r" * (len(COLUMNS) + (1 if times else 0)) + "@{}}",
         r"    \toprule",
-        "    Architecture & Algorithm & " + " & ".join(rf"${k}$" for k in PARAM_ORDER)
+        "    Architecture & Algorithm & " + " & ".join(header for _, header in COLUMNS)
         + (r" & Time (ms)" if times else "") + r" \\",
         r"    \midrule",
     ]
@@ -94,11 +116,12 @@ def build_table(results_dir: Path, labels: List[str], algorithms: List[str], pas
             tune_sizes.update(r["N"] for r in mine)
             params = best.get(algorithm)
             # "--" for parameters the algorithm does not take, or no tuning result at all
-            cells = [str(params[k]) if params and k in params else "--" for k in PARAM_ORDER]
+            shown = table_params(params) if params else {}
+            cells = [str(shown[k]) if k in shown else "--" for k, _ in COLUMNS]
             if times:
                 winner = next((r for r in mine if params is not None and r.get("params") == params), None)
                 cells.append(format_number(median_ms(winner)) if winner else "--")
-            lines.append("    " + " & ".join([arch_cell if i == 0 else "", display_name(algorithm)] + cells) + r" \\")
+            lines.append("    " + " & ".join([arch_cell if i == 0 else "", latex_name(algorithm)] + cells) + r" \\")
 
             if mine:
                 ranked = sorted(mine, key=median_ms)
@@ -130,8 +153,9 @@ def default_caption(tune_sizes: set, pass_name: str, times: bool) -> str:
         size = rf"$N = 2^{{{exp}}}$" if 2**exp == n else rf"$N = {n}$"
     else:
         size = "the tuning size"
-    text = (rf"Parameters chosen by tuning for the dense {pass_name} pass at {size}, $d = 64$: base case size "
-            r"$b$, serial grain $g$ and processor budget $p$, minimizing median runtime over the grid.")
+    text = (rf"Parameters chosen by tuning for the dense {pass_name} pass at {size}, $d = 64$: leaf side length "
+            r"$b$ (rows per block for FlashAttention-2), grain size $g$, root task budget $r$ and initial counter "
+            r"value $q_{\rm init}$, minimizing median runtime over the grid.")
     if times:
         text += r" Time is the chosen configuration's median runtime."
     return text + r" -- marks a parameter the algorithm does not take."

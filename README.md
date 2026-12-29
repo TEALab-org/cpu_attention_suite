@@ -25,10 +25,14 @@ CILK_NWORKERS=16 build/attention_solver fa2 data/problem_65536_64.npy -b 64 -w 1
 Algorithms: `reference`, `standard`, `streamed`, `fa2`, `recursive`, `summary` (alias `rec`;
 requires `-p` to be a power of 4, defaulting to `CILK_NWORKERS`), `query`, `hybrid` (any `p`).
 Backward algorithms: `standard_bwd`, `fa2_lockfree_bwd` (two sweeps, no locks), `fa2_locking_bwd`
-(one sweep, locked dQ updates), `summary_bwd` (ParallelDenseBackward; power-of-4
-`-p`), `owned_bwd` (ParallelOwnedBackward; `-g`), `hybrid_bwd` (any `p`). They also need the upstream gradient dO, from a
+(one sweep, locked dQ updates), `summary_bwd` (power-of-4
+`-p`), `owned_bwd` (`-g`), `hybrid_bwd` (any `p`). They also need the upstream gradient dO, from a
 (4, N, 64) [Q, K, V, dO] problem file or `--random`; an untimed FA2 forward pass supplies O and the
 log-sum-exp L, and `-o` writes the stacked (3, N, 64) [dQ, dK, dV].
+
+Figures and tables use the paper's names, one per algorithm for both passes: ParAttentionShared
+(`query`, `owned_bwd`), ParAttentionPrivate (`summary`, `summary_bwd`) and ParAttentionHybrid
+(`hybrid`, `hybrid_bwd`).
 Run `build/attention_solver` with no arguments for the full option list.
 
 ### Sparse attention
@@ -145,7 +149,7 @@ python python_scripts/plot_sparsity_runtime.py --results-dir <results-dir> --out
 `plot_results.py` draws runtime and L1/L2 misses over N (L3 is recorded but not shown) with one column per architecture;
 `--normalize` divides by N^2. `make_table.py` writes a LaTeX (booktabs, multirow) table at one N; `--memory` adds each
 algorithm's peak memory above its inputs (GiB) from the timing sweep.
-`make_tuning_table.py` writes a single-column table of the tuned b, g and p; `--fragment` leaves out
+`make_tuning_table.py` writes a single-column table of the tuned b and g, the root task budget r and the initial counter value q_init (both from the solver's `-p`); `--fragment` leaves out
 the table environment so the forward and backward tables can sit side by side in minipages.
 `plot_sparsity.py` draws one panel per architecture with one series per kind of sparsity: speedup
 over the fastest dense solver at the same N (or, with `--baseline self`, over the sparse solver with

@@ -7,14 +7,16 @@ from pathlib import Path
 from typing import List, Optional
 
 # Fixed algorithm order and display names, so every figure and table lists them identically.
+# The paper gives each parallel algorithm one name for both passes: ParAttentionShared is query
+# (forward) and owned_bwd (backward), ParAttentionPrivate is summary and summary_bwd.
 ALGORITHMS = [
     ("standard", "Standard"),
     ("streamed", "Streamed"),
     ("fa2", "FlashAttention-2"),
-    ("summary", "ParallelSummary"),
-    ("query", "QueryParallel"),
-    ("hybrid", "Hybrid"),
-    ("owned", "ParallelOwned"),  # Backward only (owned_bwd)
+    ("summary", "ParAttentionPrivate"),
+    ("query", "ParAttentionShared"),  # Forward only; its backward pass is owned_bwd
+    ("hybrid", "ParAttentionHybrid"),
+    ("owned", "ParAttentionShared"),  # Backward only (owned_bwd)
     ("fa2_locking", "FlashAttention-2 (locking)"),  # Backward only (fa2_locking_bwd)
 ]
 
@@ -27,8 +29,6 @@ BACKWARD_KEYS = {
 BACKWARD_NAMES = {
     "fa2_lockfree_bwd": "FlashAttention-2 (lock-free)",
     "fa2_locking_bwd": "FlashAttention-2 (locking)",
-    "summary_bwd": "ParallelDenseBackward",
-    "owned_bwd": "ParallelOwnedBackward",
 }
 
 ARCHITECTURES = {
@@ -65,6 +65,12 @@ def display_name(key: str) -> str:
         return BACKWARD_NAMES[key]
     base = key[: -len("_bwd")] if key.endswith("_bwd") else key
     return dict(ALGORITHMS).get(base, key)
+
+
+def latex_name(key: str) -> str:
+    """display_name for a LaTeX table: the paper sets its own algorithms' names in small caps."""
+    name = display_name(key)
+    return rf"\textsc{{{name}}}" if name.startswith("ParAttention") else name
 
 
 def load_records(directory: Path, include_partial: bool) -> List[dict]:
